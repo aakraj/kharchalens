@@ -82,11 +82,23 @@ def _parse_statement(
 
     Bank parsers are tried in turn and the first one that can recognise the
     statement's table wins. Returns (transactions, bank_used).
+
+    The parsers need a file path, so the statement is written to a private
+    temporary directory that is removed again even when parsing fails.
     """
+    with tempfile.TemporaryDirectory(prefix="kharchalens-") as temp_dir:
+        temp_path = Path(temp_dir) / f"statement{suffix}"
+        temp_path.write_bytes(file_bytes)
+        return _parse_file(str(temp_path), suffix, password)
+
+
+def _parse_file(
+        temp_file: str,
+        suffix: str,
+        password: str | None,
+) -> tuple[list, str]:
+    """Try each bank parser on the file; see ``_parse_statement``."""
     enricher = TransactionEnricher()
-    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
-        tmp.write(file_bytes)
-        temp_file = tmp.name
 
     def _run(which: str) -> list:
         if which == "SBI":

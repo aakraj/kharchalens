@@ -5,3 +5,11 @@ backgroundColor = "#F4F6F8"
 secondaryBackgroundColor = "#FFFFFF"
 textColor = "#1F2937"
 font = "sans serif"
+
+[browser]
+# Streamlit sends usage statistics by default; KharchaLens promises no tracking.
+gatherUsageStats = false
+
+[server]
+# Only this computer may open the app, not other devices on the network.
+address = "localhost"

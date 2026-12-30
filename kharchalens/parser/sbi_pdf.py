@@ -176,6 +176,46 @@ class SbiPdfParser(SbiStatementParser):
         return has_date_word and has_details_word
 
     @staticmethod
+    def _looks_like_sbi_pdf(
+            lines: list[list[tuple[float, float, float, str]]],
+    ) -> bool:
+        """True when the page is laid out or titled as an SBI statement.
+
+        Bank names inside narrations are ignored: they say who was paid, not
+        who issued the statement.
+        """
+        rows = [
+            line
+            for line in lines
+            if any(_DATE_PATTERN.match(word[3]) for word in line)
+            and any(_NUMERIC_PATTERN.match(word[3]) for word in line)
+        ]
+
+        # SBI's name counts only above the column headers. Without a header
+        # row there is no telling a title from a narration.
+        titled_sbi = False
+        for line in lines:
+            if SbiPdfParser._is_header_line(line):
+                if titled_sbi:
+                    return True
+                break
+            if line in rows:
+                break
+            text = " ".join(word[3] for word in line).upper()
+            titled_sbi = titled_sbi or "STATE BANK OF INDIA" in text
+
+        # SBI rows open with two dd/mm/yyyy dates. ICICI rows can hold two
+        # dates as well, but a serial number always comes before them.
+        two_dates_first = sum(
+            1
+            for line in rows
+            if len(line) > 1
+            and _DATE_PATTERN.match(line[0][3])
+            and _DATE_PATTERN.match(line[1][3])
+        )
+        return two_dates_first * 2 > len(rows)
+
+    @staticmethod
     def _skip_furniture(
             line: list[tuple[float, float, float, str]],
     ) -> bool:
