@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 import statistics
 
+from .hdfc_pdf import HdfcPdfParser
 from .icici_base import IciciStatementParser
 from .sbi_pdf import SbiPdfParser
 
@@ -66,7 +67,8 @@ class IciciPdfParser(SbiPdfParser, IciciStatementParser):
     Withdrawal / Deposit / Balance amounts). There is no usable one-line
     column header and the narration is not always on the dated row, so the
     columns are inferred geometrically from the dated rows' amount
-    positions. Only files that mention ``ICICI Bank`` are claimed.
+    positions. Only files that mention ``ICICI Bank`` and are not
+    recognisably HDFC or SBI statements are claimed.
     """
 
     def _lines_to_transactions(
@@ -301,6 +303,16 @@ class IciciPdfParser(SbiPdfParser, IciciStatementParser):
     def _looks_like_icici_pdf(
             lines: list[list[tuple[float, float, float, str]]],
     ) -> bool:
+        # A payment to or from an ICICI account puts "ICICI BANK" in the
+        # narration of another bank's statement, so the name alone is not
+        # proof. Leave statements that are recognisably HDFC's or SBI's to
+        # their own parsers.
+        if HdfcPdfParser()._header_columns(lines) is not None:
+            return False
+
+        if SbiPdfParser._looks_like_sbi_pdf(lines):
+            return False
+
         for line in lines:
             text = " ".join(word[3] for word in line).upper()
             if "ICICI BANK" in text:
